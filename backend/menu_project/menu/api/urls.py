@@ -16,6 +16,9 @@ urlpatterns = [
     # 검색
     path('restaurants/<slug:slug>/search/', views.SearchView.as_view(), name='search'),
 
+    # 홈 화면 아이콘 (매장 로고를 정사각으로)
+    path('restaurants/<slug:slug>/icon/', views.HomeIconView.as_view(), name='home-icon'),
+
     # QR 코드
     path('restaurants/<slug:slug>/qr/', views.QRCodeView.as_view(), name='qr-code'),
 

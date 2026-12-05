@@ -1,6 +1,8 @@
 import { getRestaurant, getCategoryTree, isMenuClosed, isTooBusy, previewToken } from '@/lib/api.server';
 import { requireSlugShape } from '@/lib/slug';
 import { appUrl } from '@/lib/site';
+import { homeIconUrl } from '@/lib/api';
+import type { Metadata } from 'next';
 import MenuNotOpen from '@/components/MenuNotOpen';
 import PreviewBanner from '@/components/PreviewBanner';
 import MenuTooBusy from '@/components/MenuTooBusy';
@@ -13,6 +15,45 @@ import WifiRestrictionBlock from '@/components/WifiRestrictionBlock';
 import { Suspense } from 'react';
 import WifiRestrictionWrapper from '@/components/WifiRestrictionWrapper';
 import ScreenshotBlocker from '@/components/ScreenshotBlocker';
+
+/**
+ * 홈 화면 아이콘을 매장 로고로 건다.
+ *
+ * 2026-12 Bidbar 제보: 메뉴판을 홈 화면에 추가·즐겨찾기 하면 iOS·맥은
+ * bar-menu 로고(/apple-touch-icon.png)나 제목 첫 글자 'B' 를, 안드로이드
+ * 태블릿은 다른 매장 로고를 띄웠다. 메뉴 페이지가 아이콘을 지정하지 않아
+ * 기기가 알아서 고른 탓이다.
+ *
+ * layout 에 두는 이유: 손님이 카테고리 화면에서 추가해도 같은 아이콘이어야
+ * 한다. 페이지의 generateMetadata 는 제목만 덮어쓰고 아이콘은 여기서 물려받는다.
+ *
+ * 로고가 없는 매장은 아무것도 걸지 않는다. 그때는 예전처럼 기기가 고른다.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ restaurantSlug: string }>;
+}): Promise<Metadata> {
+  const { restaurantSlug } = await params;
+  requireSlugShape(restaurantSlug);
+  try {
+    const restaurant = await getRestaurant(restaurantSlug);
+    if (!restaurant.site_settings?.logo_image) return {};
+    return {
+      icons: {
+        icon: [{ url: homeIconUrl(restaurantSlug, 192), sizes: '192x192', type: 'image/png' }],
+        apple: [{ url: homeIconUrl(restaurantSlug, 180), sizes: '180x180', type: 'image/png' }],
+      },
+      manifest: `/${restaurantSlug}/manifest.webmanifest`,
+      // 홈 화면 아이콘 밑 이름. 안 주면 'Bidbar | 스마트 메뉴판' 이 잘려서 붙는다.
+      // appleWebApp 으로 주지 않는다 — 그쪽은 standalone 모드 태그까지 따라 나가
+      // 홈 화면에서 연 메뉴판이 주소창 없는 앱처럼 바뀐다.
+      other: { 'apple-mobile-web-app-title': restaurant.name },
+    };
+  } catch {
+    return {};
+  }
+}
 
 export default async function RestaurantLayout({
   children,
