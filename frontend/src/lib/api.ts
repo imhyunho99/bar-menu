@@ -72,6 +72,17 @@ async function fetchAPI<T>(path: string, options?: RequestInit): Promise<T> {
 
 // --- Restaurant ---
 
+/**
+ * 매장 로고로 만든 홈 화면 아이콘(PNG) 주소.
+ *
+ * 로고 원본은 정사각이 아니고 여백이 많아서 그대로 아이콘으로 쓰면 마크가
+ * 점처럼 작아진다. 백엔드가 여백을 걷고 정사각으로 다시 깔아 준다
+ * (backend/menu_project/menu/home_icon.py). 크기는 180·192·512 만 받는다.
+ */
+export function homeIconUrl(slug: string, size: 180 | 192 | 512): string {
+  return `${API_BASE}/api/v1/restaurants/${slug}/icon/?size=${size}`;
+}
+
 export async function getRestaurants(): Promise<Restaurant[]> {
   return fetchAPI('/restaurants/');
 }

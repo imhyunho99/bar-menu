@@ -219,6 +219,46 @@ def _qr_base_url(request):
     return configured or own
 
 
+class HomeIconView(APIView):
+    """
+    GET /api/v1/restaurants/<slug>/icon/?size=180 — 홈 화면 아이콘 PNG.
+
+    손님 메뉴판(Next.js)의 <link rel="apple-touch-icon"> 와 manifest 가 이
+    주소를 가리킨다. 왜 로고를 그대로 쓰지 않는지는 menu/home_icon.py 참고.
+    로고가 없는 매장은 404 — 프론트는 로고가 있을 때만 이 주소를 건다.
+    """
+
+    def get(self, request, slug):
+        from django.http import Http404, HttpResponse
+        from ..home_icon import ALLOWED_SIZES, DEFAULT_SIZE, build_home_icon
+
+        restaurant = get_object_or_404(Restaurant, slug=slug)
+        site_settings = SiteSettings.objects.filter(restaurant=restaurant).first()
+        if not site_settings or not site_settings.logo_image:
+            raise Http404
+
+        try:
+            size = int(request.GET.get('size', DEFAULT_SIZE))
+        except ValueError:
+            size = DEFAULT_SIZE
+        if size not in ALLOWED_SIZES:
+            size = DEFAULT_SIZE
+
+        try:
+            with site_settings.logo_image.open('rb') as logo:
+                png = build_home_icon(logo, size)
+        except Exception:
+            # 파일이 사라졌거나 깨졌다. 없는 아이콘으로 취급하면 기기가
+            # 다른 후보로 넘어간다 — 500 보다 낫다.
+            raise Http404
+
+        response = HttpResponse(png, content_type='image/png')
+        # 로고를 바꾸면 하루 안에 따라온다. 기기는 홈 화면에 추가하는 순간
+        # 한 번 받아 가므로 이보다 길게 잡아도 얻는 게 없다.
+        response['Cache-Control'] = 'public, max-age=86400'
+        return response
+
+
 class QRCodeView(APIView):
     """GET /api/v1/restaurants/<slug>/qr/?base_url= — QR 코드 이미지 (base64)"""
 
